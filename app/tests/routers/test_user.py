@@ -14,7 +14,14 @@ async def register_user(async_client: AsyncClient, email: str, password: str) :
 async def test_register_user(async_client: AsyncClient):
     response = await register_user(async_client, "test@example.com", "password123")
     assert response.status_code == 201
-    assert "confirmation_url" in response.json()  
+    assert "confirmation_url" in response.json()
+
+
+@pytest.mark.anyio
+async def test_register_user_sends_email(async_client: AsyncClient, mocker):
+    spy = mocker.patch("app.routers.user.send_user_registeration_email")
+    await register_user(async_client, "newuser@example.com", "password123")
+    spy.assert_called_once()
 
 @pytest.mark.anyio
 async def test_confirm_user(async_client: AsyncClient, mocker):
