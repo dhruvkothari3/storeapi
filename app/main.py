@@ -43,6 +43,17 @@ app.include_router(post_router)
 app.include_router(user_router)
 app.include_router(upload_router)
 
+
+@app.get("/")
+async def root():
+    return {"status": "ok", "service": "storeapi", "docs": "/docs"}
+
+
+@app.get("/health")
+async def health():
+    return {"status": "healthy"}
+
+
 @app.exception_handler(HTTPException)
 async def custom_http_exception_handler(request, exc: HTTPException):
     logger.error(
