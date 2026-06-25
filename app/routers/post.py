@@ -3,7 +3,8 @@ from enum import Enum
 from typing import Annotated
 
 import sqlalchemy
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from pydantic import BaseModel
 
 from app.database import database, post_table, like_table
 from app.models.post import (
@@ -18,8 +19,13 @@ from app.models.post import (
 )
 from app.models.user import User
 from app.security import get_current_user
+from app.tasks import generate_image_and_email
 
 router = APIRouter()
+
+
+class ImagePromptIn(BaseModel):
+    prompt: str
 
 logger = logging.getLogger(__name__)
 
@@ -134,3 +140,26 @@ async def like_post(
     query = like_table.insert().values(data)
     last_record_id = await database.execute(query)
     return {**data, "id": last_record_id}
+
+
+@router.post("/post/{post_id}/image", status_code=status.HTTP_202_ACCEPTED)
+async def generate_post_image(
+    post_id: int,
+    prompt: ImagePromptIn,
+    background_tasks: BackgroundTasks,
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    post = await find_post(post_id)
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+    if post.user_id != current_user.id:
+        raise HTTPException(
+            status_code=403, detail="You can only generate images for your own posts"
+        )
+    background_tasks.add_task(
+        generate_image_and_email,
+        post_id=post_id,
+        prompt=prompt.prompt,
+        to=current_user.email,
+    )
+    return {"detail": "Image generation started. You will be emailed when it is ready."}
