@@ -7,11 +7,12 @@ from fastapi.security import OAuth2PasswordBearer
 from jose import ExpiredSignatureError, JWTError, jwt
 from passlib.context import CryptContext
 
+from app.config import config
 from app.database import database, user_table
 
 logger = logging.getLogger(__name__)
-SECRET_KEY = "1a2b3c4d5e6f7g8h9i0j"
-ALGORITHM = "HS256"
+SECRET_KEY = config.SECRET_KEY
+ALGORITHM = config.ALGORITHM
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 
 
