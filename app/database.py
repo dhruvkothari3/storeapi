@@ -4,13 +4,15 @@ import sqlalchemy
 from app.config import config
 
 metadata = sqlalchemy.MetaData()
-engine = sqlalchemy.create_engine(
-    config.DATABASE_URL, connect_args={"check_same_thread": False}
-)
 
+DATABASE_URL = config.DATABASE_URL or "sqlite:///./store.db"
+is_sqlite = DATABASE_URL.startswith("sqlite")
+
+connect_args = {"check_same_thread": False} if is_sqlite else {}
+engine = sqlalchemy.create_engine(DATABASE_URL, connect_args=connect_args)
 
 database = databases.Database(
-    config.DATABASE_URL, force_rollback=config.DB_FORCE_ROLLBACK
+    DATABASE_URL, force_rollback=config.DB_FORCE_ROLLBACK
 )
 
 post_table = sqlalchemy.Table(
@@ -51,5 +53,7 @@ like_table = sqlalchemy.Table(
     sqlalchemy.Column("user_id", sqlalchemy.Integer, sqlalchemy.ForeignKey("user.id"), nullable=False),
 )
 
-# ✅ MOVE THIS HERE
-metadata.create_all(engine)
+# Create tables locally for SQLite. For other databases (e.g. Postgres in
+# production) tables are created at startup in the app lifespan.
+if is_sqlite:
+    metadata.create_all(engine)
