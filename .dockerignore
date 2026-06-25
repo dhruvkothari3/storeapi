@@ -1,0 +1,11 @@
+.venv
+.venv_broken_311
+__pycache__
+*.pyc
+.git
+.pytest_cache
+.ruff_cache
+*.db
+*.log
+.env
+docs

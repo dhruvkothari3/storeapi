@@ -4,5 +4,10 @@ __pycache__/
 .env
 *.db
 .venv
+.venv_broken_311/
 .vscode/
 *.png
+*.log
+app.log*
+.pytest_cache/
+.ruff_cache/
