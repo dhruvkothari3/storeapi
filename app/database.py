@@ -1,3 +1,5 @@
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
 import databases
 import sqlalchemy
 
@@ -14,19 +16,27 @@ if DATABASE_URL.startswith("postgres://"):
 
 is_sqlite = DATABASE_URL.startswith("sqlite")
 
-# Sync engine — only used to create tables. psycopg2 understands "sslmode".
+# Sync engine — only used to create tables. psycopg2 understands the full
+# libpq query string (sslmode, channel_binding, ...).
 connect_args = {"check_same_thread": False} if is_sqlite else {}
 engine = sqlalchemy.create_engine(DATABASE_URL, connect_args=connect_args)
 
-# Async database (asyncpg). asyncpg accepts "ssl=require", not libpq's
-# "sslmode=require", so translate it for managed Postgres like Neon.
+# Async database (asyncpg). asyncpg does not understand libpq query params
+# such as "sslmode"/"channel_binding"; strip them and pass SSL separately.
+database_options = {"force_rollback": config.DB_FORCE_ROLLBACK}
 async_database_url = DATABASE_URL
-if not is_sqlite and "sslmode=" in async_database_url:
-    async_database_url = async_database_url.replace("sslmode=", "ssl=")
+if not is_sqlite:
+    parts = urlsplit(DATABASE_URL)
+    query = dict(parse_qsl(parts.query))
+    sslmode = query.pop("sslmode", None)
+    query.pop("channel_binding", None)
+    async_database_url = urlunsplit(
+        (parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment)
+    )
+    if sslmode and sslmode != "disable":
+        database_options["ssl"] = sslmode  # e.g. "require"
 
-database = databases.Database(
-    async_database_url, force_rollback=config.DB_FORCE_ROLLBACK
-)
+database = databases.Database(async_database_url, **database_options)
 
 post_table = sqlalchemy.Table(
     "post",

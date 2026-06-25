@@ -1,15 +1,17 @@
 import os
-from unittest.mock import Mock,AsyncMock
-from httpx import Response,AsyncClient,Request,Response
-import pytest
-from fastapi.testclient import TestClient
-from httpx import ASGITransport, AsyncClient
-from typing import AsyncGenerator, Generator
 
-from app.database import database, metadata, engine, user_table
-
-# Make sure test environment is loaded
+# Must be set BEFORE any app import so the config singleton is built as
+# TestConfig (isolated test.db, force_rollback, no Sentry/email side effects).
 os.environ["ENV_state"] = "test"
+
+from unittest.mock import Mock, AsyncMock  # noqa: E402
+from httpx import Response, AsyncClient, Request  # noqa: E402
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from httpx import ASGITransport, AsyncClient  # noqa: E402, F811
+from typing import AsyncGenerator, Generator  # noqa: E402
+
+from app.database import database, metadata, engine, user_table  # noqa: E402
 from app.main import app  # noqa: E402
 
 # -------------------------------
