@@ -5,14 +5,27 @@ from app.config import config
 
 metadata = sqlalchemy.MetaData()
 
+# Normalize the configured URL. Providers like Neon/Heroku hand out
+# "postgres://" URLs, but SQLAlchemy 2.0 and the databases lib expect
+# "postgresql://".
 DATABASE_URL = config.DATABASE_URL or "sqlite:///./store.db"
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+
 is_sqlite = DATABASE_URL.startswith("sqlite")
 
+# Sync engine — only used to create tables. psycopg2 understands "sslmode".
 connect_args = {"check_same_thread": False} if is_sqlite else {}
 engine = sqlalchemy.create_engine(DATABASE_URL, connect_args=connect_args)
 
+# Async database (asyncpg). asyncpg accepts "ssl=require", not libpq's
+# "sslmode=require", so translate it for managed Postgres like Neon.
+async_database_url = DATABASE_URL
+if not is_sqlite and "sslmode=" in async_database_url:
+    async_database_url = async_database_url.replace("sslmode=", "ssl=")
+
 database = databases.Database(
-    DATABASE_URL, force_rollback=config.DB_FORCE_ROLLBACK
+    async_database_url, force_rollback=config.DB_FORCE_ROLLBACK
 )
 
 post_table = sqlalchemy.Table(
